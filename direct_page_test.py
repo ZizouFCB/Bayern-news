@@ -20,11 +20,23 @@ for name, url in PAGES.items():
     print("=" * 45)
 
     try:
-        response = requests.get(
-            url,
-            headers=HEADERS,
-            timeout=30
-        )
+        response = None
+
+        for attempt in range(1, 3):
+            try:
+                print(f"Attempt {attempt}/2...")
+                response = requests.get(
+                    url,
+                    headers=HEADERS,
+                    timeout=60
+                )
+                break
+            except requests.exceptions.RequestException as error:
+                print("Attempt failed:", repr(error))
+
+        if response is None:
+            print("Could not retrieve this page after 2 attempts.")
+            continue
 
         print("HTTP status:", response.status_code)
         print("Final URL:", response.url)

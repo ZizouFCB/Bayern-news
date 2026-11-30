@@ -1,0 +1,22 @@
+
+name: FC Bayern GraphQL Cache Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Compare GraphQL cache responses
+        run: python graphql_cache_test.py

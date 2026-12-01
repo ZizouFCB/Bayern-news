@@ -175,13 +175,13 @@ def get_fcbayern_sitemap_articles():
             continue
 
         publication_date = item.findtext(
-            "news:news/news:publication/news:publication_date",
+            "news:news/news:publication_date",
             default="",
             namespaces=namespaces
         ).strip()
 
         title = item.findtext(
-            "news:news/news:publication/news:title",
+            "news:news/news:title",
             default="",
             namespaces=namespaces
         ).strip()

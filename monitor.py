@@ -126,6 +126,88 @@ def get_fcbayern_german_articles():
     return articles
 
 
+def get_fcbayern_sitemap_articles():
+    import xml.etree.ElementTree as ET
+
+    url = "https://fcbayern.com/de/news-sitemap.xml"
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0 Safari/537.36"
+        ),
+        "Accept": "application/xml,text/xml,*/*",
+        "Accept-Language": "de-DE,de;q=0.9",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache"
+    }
+
+    response = requests.get(
+        url,
+        headers=headers,
+        timeout=15
+    )
+
+    response.raise_for_status()
+
+    root = ET.fromstring(response.content)
+
+    namespaces = {
+        "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+        "news": "http://www.google.com/schemas/sitemap-news/0.9"
+    }
+
+    articles = []
+
+    for item in root.findall("sm:url", namespaces):
+
+        loc = item.findtext(
+            "sm:loc",
+            default="",
+            namespaces=namespaces
+        ).strip()
+
+        if not loc:
+            continue
+
+        parsed = urlparse(loc)
+
+        if parsed.netloc.lower() != "fcbayern.com":
+            continue
+
+        publication_date = item.findtext(
+            "news:news/news:publication/news:publication_date",
+            default="",
+            namespaces=namespaces
+        ).strip()
+
+        title = item.findtext(
+            "news:news/news:publication/news:title",
+            default="",
+            namespaces=namespaces
+        ).strip()
+
+        lastmod = item.findtext(
+            "sm:lastmod",
+            default="",
+            namespaces=namespaces
+        ).strip()
+
+        if not title or not publication_date:
+            continue
+
+        articles.append({
+            "title": title,
+            "url": loc,
+            "publicationDate": publication_date,
+            "lastmod": lastmod
+        })
+
+    return articles
+
+
+
 def get_fcbayern_liveticker():
     url = "https://fcbayern.com/graphql"
 
@@ -745,11 +827,96 @@ def main():
 
             save_state(state)
 
+    
     except Exception as e:
 
         print(
             f"ERROR: FC Bayern Official: {e}"
         )
+
+    # FC Bayern German news sitemap - additional monitor
+    try:
+        print()
+        print("==============================")
+        print("FC Bayern Sitemap")
+        print("==============================")
+
+        sitemap_articles = get_fcbayern_sitemap_articles()
+
+        print(
+            "Sitemap articles found:",
+            len(sitemap_articles)
+        )
+
+        current_sitemap = {
+            article["url"]: article["title"]
+            for article in sitemap_articles
+        }
+
+        old_sitemap = state.get(
+            "_fcbayern_sitemap",
+            {}
+        )
+
+        if "_fcbayern_sitemap" not in state:
+
+            print("Creating sitemap baseline.")
+
+            state["_fcbayern_sitemap"] = current_sitemap
+            save_state(state)
+
+        else:
+
+            new_sitemap_articles = []
+
+            for article in sitemap_articles:
+
+                article_url = article["url"]
+
+                if (
+                    article_url not in old_sitemap
+                    and article_url not in notified_urls
+                ):
+                    new_sitemap_articles.append(article)
+
+            print(
+                "New sitemap articles:",
+                len(new_sitemap_articles)
+            )
+
+            for article in reversed(new_sitemap_articles):
+
+                message = (
+                    "🆕 NEW BAYERN ARTICLE\n\n"
+                    "FC Bayern Official - Sitemap\n\n"
+                    f"{article['title']}\n\n"
+                    f"{article['url']}\n\n"
+                    f"Published: {article['publicationDate']}"
+                )
+
+                send_telegram(message)
+
+                notified_urls.add(article["url"])
+
+                print(
+                    "Sitemap notification sent:",
+                    article["title"]
+                )
+
+            updated_sitemap = dict(old_sitemap)
+            updated_sitemap.update(current_sitemap)
+
+            state["_fcbayern_sitemap"] = updated_sitemap
+            state["_notified_urls"] = list(notified_urls)
+
+            save_state(state)
+
+    except Exception as e:
+
+        print(
+            f"ERROR: FC Bayern Sitemap: {e}"
+        )
+
 
     # FC Bayern permanent Liveticker monitor
     try:

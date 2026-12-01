@@ -146,6 +146,11 @@ def get_fcbayern_sitemap_articles():
 
     root = ET.fromstring(response.content)
 
+    print("Sitemap HTTP status:", response.status_code)
+    print("Sitemap response size:", len(response.content))
+    print("Sitemap XML root:", root.tag)
+    print("Sitemap response preview:", response.text[:500])
+
     namespaces = {
         "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
         "news": "http://www.google.com/schemas/sitemap-news/0.9"
